@@ -72,6 +72,70 @@
 - **Проверки:** secret values в бою, ID рангов, caster, источник player/target, отсутствие ≠ недоступность, предшествующее успешное применение не гарантирует присутствующую ауру. Для Echo of Command x3 необходим отдельный игровой тест.
 - **Статус:** SOURCE / PARTIAL / значение стаков UNKNOWN / GAME-UNTESTED.
 
+
+## TBC RetPal SealTwist Rotations — WoW Forever 1.60.1
+
+**Архив:** `TBC_RetPal_SealTwist_Rotations.zip`. **Версия:** `2.8.7` (автор Cokenosugar-Nightslayer, GPL-3.0-or-later). **Критично:** в архиве две независимые версии: `TBC_RetPal_SealTwist_Rotations.toc` (Interface 16001) загружает **только** `ST_Forever.lua`; `TBC_RetPal_SealTwist_Rotations_TBC.toc` (Interface 20506) загружает `ST_RetQueue.lua` + `LibClassicSwingTimerAPI.lua` и другие библиотеки. **Нельзя использовать TBC COMBAT_LOG_EVENT_UNFILTERED/SWING_MISSED как доказательство работы этого API на Forever.**
+
+**Статус:** SOURCE (архив проанализирован статически), GAME-UNTESTED. Исходник содержит самотесты/диагностику `STF._test` и боевые журналы, но реальных логов игрока и проверки надежности у нас нет. Движок отслеживает не обязательно фактические стаки: во время боя может выдавать **оценку по событиям**.
+
+### RTP-F-01 — Событие белого удара / `PLAYER_SWING`
+- **Источник:** `ST_Forever.lua`: `SafeRegister(STF,"PLAYER_SWING")`, обработчик `OnPlayerSwing(duration,swingType)` (~1942–1970), `SwingSpeed()` и `OnAttackSpeedChanged()`.
+- **Как получить:** отдельный Lua-мост может самостоятельно зарегистрировать `PLAYER_SWING` и поддерживать `lastSwing`, `nextAt`, `speed` и тип MainHand; для интеграции возможен доступ к `_G.STRetQueue`, но внутреннее состояние в основном `local` и НЕ является готовым публичным API.
+- **Проверки:** `issecretvalue` для `duration` и `swingType`, `Enum.PlayerSwingType.MainHand`; числовая скорость >0; таймаут/перекалибровка при смене оружия и скорости; возможны пропуски и дубликаты событий.
+- **Ограничение:** `PLAYER_SWING` означает событие атаки, **не доказанное попадание**; отдельного результата hit/miss в этом событии код не получает.
+- **Статус:** SOURCE / BRIDGE-POSSIBLE / PARTIAL / GAME-UNTESTED.
+
+### RTP-F-02 — Выявление промаха по отсутствию изменений ауры
+- **Источник:** `ST_Forever.lua`: `UNIT_AURA` на `player` → `auraWatch.onEvent(info)` (~1868), поля `addedAuras`, `updatedAuraInstanceIDs`, `removedAuraInstanceIDs`; `auraWatch.atSwing(at,last)` (~1895) → `TrackHit(seal,now,buffs,reports)` (~1917).
+- **Механизм:** при активном Unsealed Wrath успешное сохранение Echo обычно соответствует **добавлению** бафа при 1-м стаке или **обновлению** при последующих; при трате стаков — **удалению**. Код сопоставляет событие с `PLAYER_SWING` во временном окне (примерно от `at-0.12s` до `last+0.12s`), избегает событий смены печати (`track.sealAt`); откладывает обработку примерно на 0.15 секунды. Если между событиями нет изменения ауры, `TrackHit` может **не засчитать этот удар в накопление**.
+- **Важное уточнение:** это **косвенный вывод**, а не чтение прямого `SWING_MISSED` в Forever. Отсутствие баф-события может быть связано с другим эффектом/потерей события; если `UNIT_AURA` недоступен/полное обновление, код возвращает `nil` и может считать удар по умолчанию. UI-надпись `MISSED - stay on ...` из `EvaluateSwing` значит **твист не израсходовал стаки**, а не непременно прямой combat-log MISS.
+- **Статус:** SOURCE / INFERRED-MISS / PARTIAL / GAME-UNTESTED.
+
+### RTP-F-03 — Стаки Echo of Seal, в том числе 3/3 в бою
+- **Источник:** `ST_Forever.lua`: `SEALS` содержит Echo spellIDs: Command=`1311703`, Righteousness=`1311704`, Fury=`1311701`, Justice=`1311705`, Light=`1328198`, Wisdom=`1328206`; `ECHO_DURATION=15`, `ECHO_MAX=3`; `PlayerAura`, `EchoStacks(key,now)` (~765), `StepEcho(echo,seal,now,store,spend)` (~1740), `TrackHit`.
+- **Вне боя:** `C_UnitAuras.GetPlayerAuraBySpellID(echoID)`; когда доступно и не secret, читается `aura.applications` и `expirationTime`. Отсутствие ауры считается подтверждённым только при `trusted=true`.
+- **В бою:** при скрытых аурах `EchoStacks()` использует `track.echo[sealKey]={n,exp}`; по событию `PLAYER_SWING` + корреляции `UNIT_AURA` увеличивает до 3 стаков либо списывает стаки другой печати, с истечением через 15 секунд.
+- **Алгоритм:** `StepEcho` сначала обнуляет стаки других печатей при `spend`, потом добавляет к активной при `store`. Хранит отдельную оценку для разных печатей. Это **оценка, а не гарантированное фактическое значение в бою**.
+- **Проверки:** наличие таланта `Unsealed Wrath`, действующая печать, срок давности, отсутствующие события, смена цели/печатей, источник доверия `aura` vs `tracked`; внешней программе передавать `stackCount`, `quality`, `timestamp`, `expiresAt`.
+- **Статус:** SOURCE / PARTIAL / BRIDGE-POSSIBLE / GAME-UNTESTED.
+
+### RTP-F-04 — Самопроверка/выбор алгоритма подсчёта по результатам боя
+- **Источник:** `ST_Forever.lua`: `ECHO_RULES={"aura","extra","all"}`, `shadow`, `StartEchoCheck()`, `LogEchoCheck()`, `EchoRule()` (~1753–1858).
+- **Механизм:** три параллельных варианта оценки: `aura` — учитывать изменения бафов на ударе; `extra` — считать повторный `PLAYER_SWING` возможной дополнительной атакой (Windfury); `all` — считать каждый удар. При выходе из боя сравнивает каждый вариант с реально читаемыми `aura.applications` и накапливает баллы в `STRetQueueDB.echoRule`; выбирает вариант с максимальным счётом.
+- **Проверки:** подтверждать, что аура снова читаема, а счетчики ещё не истекли, учитывать задержку (~0.3s + повторы 0.7s) и возможные расхождения. Сравнение после боя не доказывает правильность каждого отдельного удара.
+- **Статус:** SOURCE / ADAPTIVE-ESTIMATE / GAME-UNTESTED.
+
+### RTP-F-05 — Текущая печать в бою, с привязкой к успешным кастам
+- **Источник:** `ST_Forever.lua`: `CurrentSeal(now)`, `ScanSealAura()` (~703–760), `OnCastSucceeded(spellID)` и `UNIT_SPELLCAST_SUCCEEDED`; `track.seal`, `track.sealExp`, `track.sealAt`.
+- **Механизм:** при доступных аурах определяет печать по SpellID/названию, в скрытом бою сохраняет последнюю известную печать, время истечения и сведения о подтверждённом событии каста. Краткое `graceUntil` исключает ложное исчезновение печати непосредственно после смены.
+- **Проверки:** текущая печать может иметь качество `tracked` вместо `aura`; нельзя считать, что просто посланное внешней программой нажатие сменило печать.
+- **Статус:** SOURCE / PARTIAL / GAME-UNTESTED.
+
+### RTP-F-06 — Правила Seal Twist: три удара + один удар
+- **Источник:** `ST_Forever.lua`: `TwistSeals()`, `ChooseNext()`, `PredictSwing()`, `SimSwing()`, `AdvanceSwings()`, `BuildQueue()` (~1092–1555).
+- **Механизм:** базовая скорость оружия >=3.0 s: основной Seal of Command, печать разрядки Seal of Righteousness; быстрое оружие — наоборот. При трёх **оценённых** стаках основной печати планирует смену; удар печатью разрядки тратит Echo; затем возврат. Опция `twistBoth` позволяет двустороннюю схему. Оценка `PredictSwing` компенсирует до 2 пропущенных событий и затем прекращает предсказание.
+- **Проверки:** обученность рангов, таланты/тип сборки, GCD, скорость, запас времени перед ударом, фактическое срабатывание смены, `known/unknown` стаков; не менять печати на основании устаревшей оценки.
+- **Статус:** SOURCE / BRIDGE-POSSIBLE / GAME-UNTESTED.
+
+### RTP-F-07 — Готовность кулдаунов и GCD при secret API
+- **Источник:** `ST_Forever.lua`: `PollGCD()`, `GcdProbeSpell()`, `CooldownReady()`, `LearnCd()`, `TalentCd()`, `CdDuration()` (~795–930).
+- **Механизм:** сначала проверяет `C_Spell.GetSpellCooldown`; если читаемы `startTime` и `duration` — точнее; если числовые поля secret, использует открытый `isActive`, время `UNIT_SPELLCAST_SUCCEEDED`, расчёт таланта и измеренную длительность предыдущих откатов; измерения хранит в `STRetQueueDB.learned`. Учитывает отдельные действия без GCD (например Judgement в данной версии).
+- **Проверки:** `isActive` не сообщает точное время отката; помечать расчёт как `estimated`, контролировать момент успешного каста, не смешивать GCD и cooldown, сверять адаптивные замеры.
+- **Статус:** SOURCE / PARTIAL / GAME-UNTESTED.
+
+### RTP-F-08 — Отладка, доступное состояние и интеграция через Lua-мост
+- **Источник:** `ST_Forever.lua`: `_G.STRetQueue = STF`, `STF.BuildQueue`, `STF.Debug`, `STF._test` (~1553–1555), `STRetQueueDB.log`, `diag.sealSource`, `diag.echoSource`.
+- **Как получить:** другой Lua-аддон может найти `_G.STRetQueue` и пользоваться **только проверенными безопасными** методами. `STF._test` даёт доступ к `track.echo`, `live.stacks`, `swing` и является **внутренним диагностическим API**, не стабильным внешним контрактом. Более устойчивый подход — собственный адаптер с переносом принципа обработки разрешённых событий и явной телеметрией качества.
+- **Проверки:** доступен ли Frame, типы полей, версия, пересоздание после `/reload`, ограничения protected API; `STRetQueueDB.log` хранит лишь короткую историю, не realtime-поток.
+- **Статус:** SOURCE / BRIDGE-POSSIBLE / GAME-UNTESTED.
+
+### RTP-TBC-01 — Прямой `SWING_MISSED` (только другая версия клиента)
+- **Источник:** `Libs/LibClassicSwingTimerAPI/LibClassicSwingTimerAPI.lua`: `COMBAT_LOG_EVENT_UNFILTERED`, `SWING_DAMAGE`, `SWING_MISSED`, `PARRY`. Используется `ST_RetQueue.lua` через TBC TOC **Interface 20506**, НЕ через Forever TOC.
+- **Вывод:** этот прямой combat-log способ **не переносить** на Forever без отдельного подтверждения наличия событий.
+- **Статус:** SOURCE / TBC-ONLY.
+
+
 ## Другие источники (пока без переноса их возможностей в BetterAssistant)
 
 ### WoWHACv5
@@ -94,4 +158,5 @@
 - **Следующий эксперимент:** …
 
 ## История обновлений
+- 2026-12-05 (точное UTC-время не установлено): статический аудит `TBC_RetPal_SealTwist_Rotations.zip` v2.8.7; добавлены девять Forever/TBC записей по `PLAYER_SWING`, корреляции `UNIT_AURA`, оценке Echo, промахам, самокалибровке, печатям, твистингу, GCD и внешнему мосту. Игровая проверка отсутствует.
 - 2026-12-05 (точное UTC-время не установлено): создан справочник; добавлены девять первичных записей BetterAssistant, сравнение WoWHACv5, ограничения по транспорту/secret values. Исходный код приложений не изменён.
