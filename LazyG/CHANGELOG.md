@@ -1,3 +1,9 @@
+## 2026-12-05 — ADDON CAPABILITY RESEARCH CATALOG [DOCS ONLY]
+
+**Request:** maintain a cumulative, evidence-based technical catalog of addon abilities, Lua APIs and potential bridging to Windows. Created [docs/ADDON_CAPABILITIES.md](docs/ADDON_CAPABILITIES.md), starting with nine BetterAssistant 1.3.0-forever entries: currentSpellID, IsSpellReady and its actual checks, binding lookup, health, nameplate enemy count, range, resources/GCD/cooldowns, interrupt/defensive hints and auras/stacks. Recorded WoWHACv5 as a separate Lua/RGB bridge and documented unresolved version mismatch (`GetMainIconReadiness` absent in supplied BetterAssistant). Distinguish source evidence, potential integration and game verification. **No code changes, build or game test.** Documentation file creation commit `6b29d34b4fc2dd0efb6141943ae5945b4083b059`. Exact UTC time not established. Next: add separately verified findings from each provided addon archive. Existing main/experiment release status unchanged.
+
+---
+
 ## 2026-11-20 — GLOBAL CONTEXT-PRESERVATION RULE + EXPERIMENT HANDOFF [DOCS ONLY / MAIN CODE UNCHANGED]
 
 **User request:** make every project change and live test traceable across chats, with absolute timestamps, problem → evidence → cause → change → CI → user delivery → user retest → next action → rollback. Main PROJECT_CONTEXT.md now contains the mandatory standard and a CURRENT STATE / START HERE reference to experiment/lazygcore. No application, XML, or Lua code changed in main; no main release promoted.
