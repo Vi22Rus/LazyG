@@ -1,3 +1,5 @@
+> **2026-12-05 — RetPal Forever static audit (docs-only):** [docs/ADDON_CAPABILITIES.md](docs/ADDON_CAPABILITIES.md) now records `PLAYER_SWING` + `UNIT_AURA` correlation, inferred Echo stack counts, post-combat adaptive validation, twist planning and cooldown/GCD tracking from uploaded `TBC_RetPal_SealTwist_Rotations.zip` v2.8.7. Distinguish Forever logic from separate TBC combat-log code. Not a game-verified result or code change. See CHANGELOG.md.
+
 > **2026-12-05 — New research index (docs-only):** [docs/ADDON_CAPABILITIES.md](docs/ADDON_CAPABILITIES.md) catalogs addon data sources, exact Lua functions/fields, bridge checks and in-game verification status. Initial source: BetterAssistant 1.3.0-forever and WoWHACv5 integration. This is not a new working feature, release, or change to the experimental branch. Continue updating this file for each new addon; see CHANGELOG.md.
 
 ## CURRENT STATE / START HERE — 2026-11-20 (as verified in GitHub)
