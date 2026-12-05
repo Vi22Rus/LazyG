@@ -1,3 +1,5 @@
+> **2026-12-05 — New research index (docs-only):** [docs/ADDON_CAPABILITIES.md](docs/ADDON_CAPABILITIES.md) catalogs addon data sources, exact Lua functions/fields, bridge checks and in-game verification status. Initial source: BetterAssistant 1.3.0-forever and WoWHACv5 integration. This is not a new working feature, release, or change to the experimental branch. Continue updating this file for each new addon; see CHANGELOG.md.
+
 ## CURRENT STATE / START HERE — 2026-11-20 (as verified in GitHub)
 
 **Whole project:** main is the protected Windows/XML development line; current active user test is **experiment/lazygcore**. Do not merge branches, copy stale source from another chat or claim a release. The original full-core upstream licence says All Rights Reserved and restricts redistribution/modification without consent. Preserve rollback and keep this experiment isolated.
